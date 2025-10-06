@@ -1,0 +1,57 @@
+pipeline {
+    agent any
+    
+    parameters {
+        string(name: 'VERSION', defaultValue: '1.0', description: 'Version tag for Docker image')
+    }
+    
+    tools {
+        maven 'maven3.9'
+    }
+    
+    stages {
+        stage('Checkout SCM') {
+            steps {
+                checkout scm
+            }
+        }
+        
+        stage('Build jar') {
+            steps {
+                sh 'mvn clean package'
+            }
+        }
+        
+        stage('Test') {
+            steps {
+                sh 'mvn test'
+            }
+        }
+        
+        stage('Build Image') {
+            steps {
+                script {
+                    sh "docker build -t andika12505/java-maven-app:${params.VERSION} ."
+                }
+            }
+        }
+        
+        stage('Push to Docker Hub') {
+            steps {
+                script {
+                    withCredentials([usernamePassword(credentialsId: 'docker-hub-credential', usernameVariable: 'USERNAME', passwordVariable: 'PASSWORD')]) {
+                        sh 'echo $PASSWORD | docker login -u $USERNAME --password-stdin'
+                        sh "docker push andika12505/java-maven-app:${params.VERSION}"
+                    }
+                }
+            }
+        }
+        
+        stage('Deploy') {
+            steps {
+                echo 'Deploying application...'
+                echo "Deployment of version ${params.VERSION} completed!"
+            }
+        }
+    }
+}
